@@ -14,30 +14,27 @@ jobs:
       id-token: write  # required for NuGet Trusted Publishing (OIDC token issuance)
     steps:
       - name: Add msbuild to PATH
-        uses: microsoft/setup-msbuild@v1.0.2
+        uses: microsoft/setup-msbuild@v3
 
-      - uses: actions/checkout@v2
+      - uses: actions/checkout@v7
 
       - name: Checkout Ranorex DLLs
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           repository: orangebeard-io/rx-libs
           token: ${{ secrets.RX_LIBS_TOKEN }}
           path: rxLibs
 
-      - name: Bump versions
-        uses: mediatech15/dotnet-bump-version-action@v1.0.2
-        with:
-          version_files: "RanorexOrangebeardListener.csproj"
-          bump: "minor"
-          github_token: ${{ secrets.GITHUB_TOKEN }}
-          do_commit: "true"
-
-      - name: Get Version info
-        uses: naminodarie/get-net-sdk-project-versions-action@v2
-        id: get-version
-        with:
-          proj-path: RanorexOrangebeardListener.csproj
+      - name: Bump minor version
+        id: version
+        run: |
+          $path = Join-Path $env:GITHUB_WORKSPACE 'RanorexOrangebeardListener.csproj'
+          $content = [IO.File]::ReadAllText($path)
+          $match = [regex]::Match($content, '<Version>(\d+)\.(\d+)\.(\d+)</Version>')
+          if (-not $match.Success) { throw "No <Version>x.y.z</Version> found in $path" }
+          $version = '{0}.{1}.0' -f $match.Groups[1].Value, ([int]$match.Groups[2].Value + 1)
+          [IO.File]::WriteAllText($path, $content.Replace($match.Value, "<Version>$version</Version>"))
+          "version=$version" >> $env:GITHUB_OUTPUT
 
       - name: NuGet PKG Restore
         run: msbuild -t:restore RanorexOrangebeardListener.sln
@@ -45,34 +42,35 @@ jobs:
       - name: Build
         run: msbuild RanorexOrangebeardListener.csproj /p:Configuration=Release /p:NoWarn=1591
 
+      # Committed once the build succeeds and before anything is released, so that a version is never used twice
+      - name: Commit version bump
+        id: commit
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m "Release $env:VERSION [skip ci]" -- RanorexOrangebeardListener.csproj
+          if ($LASTEXITCODE) { throw 'Could not commit the version bump' }
+          git push origin "HEAD:$env:GITHUB_REF_NAME"
+          if ($LASTEXITCODE) { throw 'Could not push the version bump' }
+          "sha=$(git rev-parse HEAD)" >> $env:GITHUB_OUTPUT
+
       - name: Archive Release
-        uses: thedoctor0/zip-release@0.7.5
+        uses: thedoctor0/zip-release@0.7.6
         with:
           type: 'zip'
-          path: bin\Release
-          filename: 'release_artifacts.zip'
+          directory: bin\Release
+          filename: '..\..\release_artifacts.zip'
 
       - name: Create Release
-        id: create_release
-        uses: actions/create-release@v1
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        uses: softprops/action-gh-release@v3
         with:
-          tag_name: ${{ steps.get-version.outputs.version }}                                                                                                                                                              
-          release_name: Release ${{ steps.get-version.outputs.version }}
-          draft: false
-          prerelease: false
-
-      - name: Upload Release Asset
-        id: upload-release-asset
-        uses: actions/upload-release-asset@v1
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        with:
-          upload_url: ${{ steps.create_release.outputs.upload_url }}
-          asset_path: ./release_artifacts.zip
-          asset_name: release_artifacts.zip
-          asset_content_type: application/zip
+          tag_name: ${{ steps.version.outputs.version }}
+          name: Release ${{ steps.version.outputs.version }}
+          target_commitish: ${{ steps.commit.outputs.sha }}
+          files: release_artifacts.zip
+          fail_on_unmatched_files: true
 
       - name: NuGet login (OIDC -> temporary API key)
         uses: NuGet/login@v1
