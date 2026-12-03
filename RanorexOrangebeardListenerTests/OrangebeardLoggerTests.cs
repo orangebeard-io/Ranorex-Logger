@@ -116,7 +116,7 @@ namespace RanorexOrangebeardListener.Tests
             Assert.AreEqual("Tom & Jerry", OrangebeardLogger.StripHtml("<b>Tom &amp; Jerry</b>"));
         }
 
-        [DataTestMethod]
+        [TestMethod]
         [DataRow("ERROR", LogLevel.ERROR)]
         [DataRow("error", LogLevel.ERROR)]
         [DataRow("WARN", LogLevel.WARN)]

@@ -38,7 +38,7 @@
  * Environment vars can of course be set up elsewhere, or use orangebeard.json. See below:
 ```cs
     Environment.SetEnvironmentVariable("orangebeard.endpoint", "https://your-instance.orangebeard.app");
-    Environment.SetEnvironmentVariable("orangebeard.accessToken", "api-token-for-orangebeard");
+    Environment.SetEnvironmentVariable("orangebeard.accessToken", "obp_YOUR_TOKEN");
     Environment.SetEnvironmentVariable("orangebeard.project", "projectname");
     Environment.SetEnvironmentVariable("orangebeard.testrun", "Test Run name");
     Environment.SetEnvironmentVariable("orangebeard.description", @"test run description"); //OPTIONAL
@@ -51,11 +51,13 @@
     OrangebeardLogger orangebeard = new OrangebeardLogger();
     Report.AttachLogger(orangebeard);
 ```
+The access token is a personal access token with the `Listener` scope (`obp_...`). A listener token (UUID) still works, but is deprecated and stops working on 1 April 2027.
+
 orangebeard.json: (in project work directory, or above in the path)
 ```json
 {
   "endpoint": "https://app.orangebeard.io/{ORGANIZATION}",
-  "accessToken": "{LISTENER_TOKEN}",
+  "accessToken": "obp_YOUR_TOKEN",
   "project": "{PROJECT}",
   "testset": "{TESTSET}",
   "description": "A description",
