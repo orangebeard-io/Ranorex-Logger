@@ -61,7 +61,7 @@ jobs:
         with:
           type: 'zip'
           directory: bin\Release
-          filename: '..\..elease_artifacts.zip'
+          filename: '..\..\release_artifacts.zip'
 
       - name: Create Release
         uses: softprops/action-gh-release@v3
