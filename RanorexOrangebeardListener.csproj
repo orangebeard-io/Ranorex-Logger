@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
 	  <TargetFrameworks>net48</TargetFrameworks>
@@ -7,7 +7,7 @@
          (and the test .csproj itself) into this project. -->
     <DefaultItemExcludes>$(DefaultItemExcludes);RanorexOrangebeardListenerTests\**</DefaultItemExcludes>
     <PackageId>Orangebeard.RanorexListener</PackageId>
-    <Version>2.2.0</Version>
+    <Version>2.3.0</Version>
     <GeneratePackageOnBuild>true</GeneratePackageOnBuild>
     <Title>Ranorex Orangebeard Listener</Title>
     <Authors>Tom Heintzberger</Authors>
