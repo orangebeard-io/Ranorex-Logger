@@ -1,5 +1,6 @@
 using System;
 using System.Drawing;
+using System.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Orangebeard.Client.V3.Entity;
 using RanorexOrangebeardListener;
@@ -17,6 +18,13 @@ namespace RanorexOrangebeardListener.Tests
         [ClassInitialize]
         public static void ClassInitialize(TestContext context)
         {
+            // The pipeline has settings of its own, to report these tests. They would win from the values below.
+            foreach (var name in Environment.GetEnvironmentVariables().Keys.Cast<string>().ToList())
+            {
+                if (name.StartsWith("orangebeard", StringComparison.OrdinalIgnoreCase))
+                    Environment.SetEnvironmentVariable(name, null);
+            }
+
             // Fixed, fake values so construction never depends on a developer machine's real
             // environment variables or an orangebeard.json found by scanning up the directory tree.
             // accessToken must be GUID-formatted - OrangebeardAsyncV3Client's constructor parses

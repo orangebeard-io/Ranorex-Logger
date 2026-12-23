@@ -42,7 +42,34 @@ jobs:
       - name: Build
         run: msbuild RanorexOrangebeardListener.csproj /p:Configuration=Release /p:NoWarn=1591
 
-      # Committed once the build succeeds and before anything is released, so that a version is never used twice
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 9.0.x
+
+      - name: Test
+        run: |
+          $logger = @(if ($env:orangebeard_accessToken) { '-l', 'Orangebeard' })
+          dotnet test RanorexOrangebeardListenerTests @logger
+        env:
+          orangebeard_endpoint: https://app.orangebeard.io/orangebeard
+          orangebeard_project: listeners
+          orangebeard_accessToken: ${{ secrets.ORANGEBEARD_TOKEN }}
+          orangebeard_testset: ranorex-logger
+          orangebeard_description: ${{ github.event.head_commit.message }}
+          orangebeard_attributes: pipeline:release
+          orangebeard_ref_url: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          ORANGEBEARD_RUN_INFO_FILE: ${{ runner.temp }}/orangebeard-run-info.jsonl
+
+      # Not essential, so a problem here never fails the job
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        with:
+          name: run-info
+          path: ${{ runner.temp }}/orangebeard-run-info.jsonl
+          if-no-files-found: ignore
+
+      # Committed once the build and the tests succeed and before anything is released, so that a version is never used twice
       - name: Commit version bump
         id: commit
         env:
@@ -80,3 +107,23 @@ jobs:
 
       - name: Publish to NuGet
         run: dotnet nuget push bin\Release\*.nupkg --api-key ${{ steps.login.outputs.NUGET_API_KEY }} --source https://api.nuget.org/v3/index.json
+
+  # Shows the Orangebeard run in the job summary.
+  # A separate job, because the summary needs none of the permissions above.
+  summary:
+    needs: build
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - uses: actions/download-artifact@v8
+        continue-on-error: true # there is no file when nothing was reported
+        with:
+          name: run-info
+          path: ${{ runner.temp }}
+
+      - uses: orangebeard-io/pipeline-summary-action@v1
+        with:
+          token: ${{ secrets.ORANGEBEARD_TOKEN }}
+          run-info-file: ${{ runner.temp }}/orangebeard-run-info.jsonl
+          comment: 'false'
