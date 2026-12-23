@@ -46,7 +46,7 @@
 
   <ItemGroup>
     <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
-    <PackageReference Include="Orangebeard.Client" Version="3.3.0" />
+    <PackageReference Include="Orangebeard.Client" Version="3.6.0" />
   </ItemGroup>
 
     <ItemGroup>

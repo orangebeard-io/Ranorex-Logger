@@ -1,0 +1,76 @@
+name: Test
+
+on: pull_request
+
+permissions:
+  contents: read
+
+# A newer commit replaces the run of an older one, so that an old run cannot overwrite the summary comment.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    # Building needs the private Ranorex DLLs, and pull requests from forks and Dependabot get no secrets
+    if: ${{ github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]' }}
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false # the build does not need the token
+
+      - name: Checkout Ranorex DLLs
+        uses: actions/checkout@v7
+        with:
+          repository: orangebeard-io/rx-libs
+          token: ${{ secrets.RX_LIBS_TOKEN }}
+          path: rxLibs
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 9.0.x
+
+      - name: Test
+        run: |
+          $logger = @(if ($env:orangebeard_accessToken) { '-l', 'Orangebeard' })
+          dotnet test RanorexOrangebeardListenerTests @logger
+        env:
+          orangebeard_endpoint: https://app.orangebeard.io/orangebeard
+          orangebeard_project: listeners
+          orangebeard_accessToken: ${{ secrets.ORANGEBEARD_TOKEN }}
+          orangebeard_testset: ranorex-logger
+          orangebeard_description: ${{ github.event.pull_request.title }}
+          orangebeard_attributes: pipeline:pull-request;pr:${{ github.event.pull_request.number }}
+          orangebeard_ref_url: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          ORANGEBEARD_RUN_INFO_FILE: ${{ runner.temp }}/orangebeard-run-info.jsonl
+
+      # Not essential, so a problem here never fails the job
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        with:
+          name: run-info
+          path: ${{ runner.temp }}/orangebeard-run-info.jsonl
+          if-no-files-found: ignore
+
+  # Shows the Orangebeard run in the job summary and in a comment on the pull request.
+  # A separate job, so that only the summary can write to the pull request.
+  summary:
+    needs: test
+    if: ${{ !cancelled() && needs.test.result != 'skipped' }}
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: write # the comment
+    steps:
+      - uses: actions/download-artifact@v8
+        continue-on-error: true # there is no file when nothing was reported
+        with:
+          name: run-info
+          path: ${{ runner.temp }}
+
+      - uses: orangebeard-io/pipeline-summary-action@v1
+        with:
+          token: ${{ secrets.ORANGEBEARD_TOKEN }}
+          run-info-file: ${{ runner.temp }}/orangebeard-run-info.jsonl

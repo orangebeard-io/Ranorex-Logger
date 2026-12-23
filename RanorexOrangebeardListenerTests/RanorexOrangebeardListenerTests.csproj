@@ -10,6 +10,8 @@
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.12.0" />
     <PackageReference Include="MSTest.TestAdapter" Version="4.5.3" />
     <PackageReference Include="MSTest.TestFramework" Version="4.5.3" />
+    <!-- Reports the tests of the pipelines. Only active with "dotnet test -l Orangebeard" -->
+    <PackageReference Include="Orangebeard.VSTest.TestLogger" Version="2.3.0" />
   </ItemGroup>
 
   <ItemGroup>

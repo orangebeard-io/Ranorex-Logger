@@ -66,7 +66,7 @@ The flag `_isTestCaseOrDescendant` tracks whether execution is currently inside 
 Guards against the logger being attached after a test suite has already started. If the Orangebeard context has no active suite when the first lifecycle event arrives, it auto-creates the top-level suite from `TestSuite.Current` before processing the actual event.
 
 ### Orangebeard client
-`OrangebeardAsyncV3Client` (from the `Orangebeard.Client` NuGet package, v3.1.0) is the async HTTP client. It manages `TestRunContext` (active test run, suite stack, active test/step UUIDs). Configuration is read from environment variables or `orangebeard.json` via `OrangebeardConfiguration`.
+`OrangebeardAsyncV3Client` (from the `Orangebeard.Client` NuGet package) is the async HTTP client. It manages `TestRunContext` (active test run, suite stack, active test/step UUIDs). Configuration is read from environment variables or `orangebeard.json` via `OrangebeardConfiguration`.
 
 ## Release process
 
@@ -74,7 +74,10 @@ Releases are automated via GitHub Actions (`.github/workflows/release.yml`). On 
 1. The minor version is bumped in the `.csproj` automatically.
 2. `orangebeard-io/rx-libs` (a private repo holding `Ranorex.Core.dll`, `Ranorex.Libs.Util.dll`, `Ranorex.Common.Net35.dll` — see the Build section above) is checked out into `rxLibs/`, authenticated via the `RX_LIBS_TOKEN` secret.
 3. The project is built with MSBuild, using the `rxLibs/` fallback references.
-4. A GitHub release is created and tagged with the version.
-5. The NuGet package is published to nuget.org via [Trusted Publishing](https://learn.microsoft.com/en-us/nuget/nuget-org/trusted-publishing) — a short-lived API key obtained via GitHub OIDC (`NuGet/login@v1`), not a stored `NUGET_API_KEY` secret. This requires a `NUGET_USER` secret (the nuget.org profile name) and a Trusted Publishing policy on nuget.org whose **Workflow File** is set to exactly `release.yml`.
+4. The tests run and are reported to Orangebeard (project `listeners`, `ORANGEBEARD_TOKEN` secret). A failing test stops the release.
+5. A GitHub release is created and tagged with the version.
+6. The NuGet package is published to nuget.org via [Trusted Publishing](https://learn.microsoft.com/en-us/nuget/nuget-org/trusted-publishing) — a short-lived API key obtained via GitHub OIDC (`NuGet/login@v1`), not a stored `NUGET_API_KEY` secret. This requires a `NUGET_USER` secret (the nuget.org profile name) and a Trusted Publishing policy on nuget.org whose **Workflow File** is set to exactly `release.yml`.
+
+Pull requests run the same tests (`.github/workflows/pull-request.yml`) and get a comment with the Orangebeard results. Pull requests from forks and Dependabot are skipped: they get no secrets, so they cannot check out `rx-libs`.
 
 **Do not manually bump the version** — the CI pipeline handles it.
